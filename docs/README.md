@@ -1,6 +1,6 @@
 # Fort Layers — Getting Started (WIP)
 
-[Forts](https://github.com/streetfortress/forts) gives you an estate: the machines and the reconcilers, and deliberately nothing more. A **layer** is how an estate grows a capability beyond that — monitoring, backups, your own — without the framework having an opinion about it.
+[Forts](https://github.com/sfi-systems/forts) gives you an estate: the machines and the reconcilers, and deliberately nothing more. A **layer** is how an estate grows a capability beyond that — monitoring, backups, your own — without the framework having an opinion about it.
 
 A layer is three concrete things:
 
@@ -8,11 +8,11 @@ A layer is three concrete things:
 - **Files in your estate repo.** A layer owns `layers/<role>/` (its estate-wide settings and one file per fort) and renders flux configuration alongside the core's — appends and new files, never a rewrite of something the core manages.
 - **A gate.** Every layer ships a `check`, and your estate's CI runs it after the core's. A layer you installed is a layer your gate enforces.
 
-The layer *protocol* — what makes all of this uniform — lives in forts' own reference: [docs/reference/layers.md](https://github.com/streetfortress/forts/blob/main/docs/reference/layers.md). This repo is the layers themselves, and `monitoring` is the reference layer: read it to learn the shape, fork nothing to use it.
+The layer *protocol* — what makes all of this uniform — lives in forts' own reference: [docs/reference/layers.md](https://github.com/sfi-systems/forts/blob/main/docs/reference/layers.md). This repo is the layers themselves, and `monitoring` is the reference layer: read it to learn the shape, fork nothing to use it.
 
 ## Prerequisites
 
-- A working estate built with forts ([getting started](https://github.com/streetfortress/forts/blob/main/docs/README.md)).
+- A working estate built with forts ([getting started](https://github.com/sfi-systems/forts/blob/main/docs/README.md)).
 - That's it. The layer binaries ride the same toolchain the estate already has.
 
 ## Install the monitoring layer
@@ -20,7 +20,7 @@ The layer *protocol* — what makes all of this uniform — lives in forts' own 
 **1. Pin the layer in your estate's flake.** Name the input after this repo:
 
 ```nix
-fort-layers.url = "github:streetfortress/fort-layers/<tag-or-rev>";
+fort-layers.url = "github:sfi-systems/fort-layers/<tag-or-rev>";
 fort-layers.inputs.nixpkgs.follows = "nixpkgs";
 ```
 
@@ -29,7 +29,7 @@ and put `fort-layers.packages.<system>.fort-monitoring` in the estate flake's `l
 **2. Initialize the layer.**
 
 ```sh
-fort layer add github:streetfortress/fort-layers#monitoring
+fort layer add github:sfi-systems/fort-layers#monitoring
 ```
 
 This runs the layer's `init`, which writes `layers/monitoring/estate.toml`: what every cluster fort pushes to the hub (metrics and logs, both on by default). No hub yet? That's fine — the layer says so and the edge stack still works alone.
@@ -74,4 +74,4 @@ The seams are documented in [reference/monitoring.md](reference/monitoring.md), 
 
 ## Writing your own layer
 
-Start from the protocol ([forts' layers.md](https://github.com/streetfortress/forts/blob/main/docs/reference/layers.md)) and this repo's [kit](reference/kit.md) — the helpers the role binaries share. A role is one binary, one directory in the estate (`layers/<role>/`), renders that append and never rewrite, and a check the estate's gate runs. The monitoring role is the worked example for all of it.
+Start from the protocol ([forts' layers.md](https://github.com/sfi-systems/forts/blob/main/docs/reference/layers.md)) and this repo's [kit](reference/kit.md) — the helpers the role binaries share. A role is one binary, one directory in the estate (`layers/<role>/`), renders that append and never rewrite, and a check the estate's gate runs. The monitoring role is the worked example for all of it.

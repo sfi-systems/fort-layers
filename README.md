@@ -2,7 +2,7 @@
 
 Add infrastructure capabilities to your estates programatically with _fort layers_
 
-[Forts!](https://github.com/streetfortress/forts) is opinionated enough about its baseline: NixOS machines running k3s distributed across a wireguard mesh. When designing forts as a framework, we originally wanted to go "batteries included" with it, but realized that not everybody would want to use eg the same monitoring stack used by SFI internally. So the "batteries" have been abstracted out into `fort-layers`: 
+[Forts!](https://github.com/sfi-systems/forts) is opinionated enough about its baseline: NixOS machines running k3s distributed across a wireguard mesh. When designing forts as a framework, we originally wanted to go "batteries included" with it, but realized that not everybody would want to use eg the same monitoring stack used by SFI internally. So the "batteries" have been abstracted out into `fort-layers`: 
 
 > A "fort layer" is a program structurally similar to the main `fort` CLI. It follows the same 'scaffold, mint, merge, dismantle' lifecycle, and allows you to programatically configure **both nixos AND workloads** across an estate.
 
