@@ -71,8 +71,8 @@ logs = "30d"
 | verb | what it does |
 |---|---|
 | `init [--no-metrics] [--no-logs]` | renders the estate file, both streams on unless a flag turns one off. Says when the core names no hub yet. `fort layer add <url>#monitoring` runs it. |
-| `scaffold <fort>` | renders the fort's side of the layer (below). Appends and new files, never a rewrite; a re-run fills gaps. |
-| `check [--all \| <fort>]` | the layer's gate: the estate's gate runs it after the core's. |
+| `scaffold <fort> [--refresh \| --diff]` | renders the fort's side of the layer (below), each file in its class: `◆` a default the layer keeps owning, `○` a file it appends to, `●` the estate's. A re-run fills gaps and names a default that differs from the render; `--refresh` rewrites those and nothing else; `--diff` prints each difference and writes nothing ([rendered-tree.md](rendered-tree.md), "The three classes"). |
+| `check [--all \| <fort>]` | the layer's gate: the estate's gate runs it after the core's. One warning per `◆` default that differs from this release's render, one `✓` when all match. |
 | `mint <hub>` | the stack's credential, after scaffold: grafana-admin. A file that exists is kept. |
 | `dismantle <fort>` | runs before the core's dismantle: removes the fort's file for the hub and its line, and the fort's declaration. The hub drops the fort's rules by prune. |
 
@@ -193,3 +193,42 @@ dashboards distribution:
   identity labels the mesh peers stamp. The mesh is the boundary.
 - An object store, long retention tiers, multi-estate tenancy: a second
   layer's (above).
+
+## The `[edge]` table: the knobs of the edge stack
+
+```toml
+[edge]
+scrape_interval = "30s"
+```
+
+The edge Prometheus's scrape interval, `30s` when the table is absent.
+15s was the default until sfi/estate-hub#146 measured a fleet of six
+forts at 380k series and 2.1 GB of blocks a day, read at hours on every
+dashboard; half the samples bought nothing. The value renders into the
+`◆` `prometheus-edge.yaml`, so a changed knob shows as a drifted default
+until `fort monitoring scaffold <fort> --refresh` takes it. `check` reads
+the value as a fact and refuses one that is not a duration.
+
+## The one-line Discord format
+
+The default Discord template prints every label and annotation as a
+block. An estate that opts the Discord receiver in can add three
+template fields and get one line per alert, `🟢` resolved, `🟡` warning,
+`🔴` critical, the summary and a source link:
+
+```yaml
+      - name: notify
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/alertmanager-webhook/url
+            send_resolved: true
+            title: '{{ if eq .Status "resolved" }}🟢{{ else if eq .CommonLabels.severity "critical" }}🔴{{ else }}🟡{{ end }} {{ .CommonLabels.alertname }}{{ with .CommonLabels.cluster }} · {{ . }}{{ end }}'
+            message: '{{ range .Alerts }}{{ if eq .Status "resolved" }}🟢{{ else if eq .Labels.severity "critical" }}🔴{{ else }}🟡{{ end }} {{ .Annotations.summary }}{{ with .GeneratorURL }} · [source](<{{ . }}>){{ end }}{{ "\n" }}{{ end }}'
+```
+
+Inline templates, no `.tmpl` file: the committed config stays the whole
+story. No `color` field: Alertmanager 0.33 does not know it and rejects
+the whole config, keeping the previous one (sfi/estate-hub learned this
+on 2027-01-01); it arrives with a later Alertmanager. The Alertmanager config is the estate's (`●`), so this is a
+recipe, not a default; a Loki rule's source link resolves because the
+ruler's `external_url` is `grafana.<hostname>` (a `◆` default of the
+stack).

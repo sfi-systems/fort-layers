@@ -47,21 +47,28 @@ type serveView struct {
 
 // The stack's files, in the kustomization's order. A .gotpl is rendered
 // with the view; a plain file is copied.
-var stackFiles = []struct{ name, note string }{
-	{"namespace.yaml", "monitoring-central, apart from the edge stack's namespace"},
-	{"central-prometheus.yaml", "the remote-write receiver and the fleet rules; the history, on the fort's disk"},
-	{"servicemonitors-central.yaml", "the operator-managed half, scraped by the hub's edge"},
-	{"alertmanager-central.yaml", "the central Alertmanager"},
-	{"alertmanager-config.yaml", "the committed config: a null receiver until the estate opts a notifier in"},
-	{"mesh-services.yaml", "NodePorts 30990 (remote_write) and 31100 (Loki push)"},
-	{"grafana.yaml", "grafana.<hostname>; the edge Alertmanagers arrive as datasources"},
-	{"loki.yaml", "single binary, chunks on the filesystem, the OTLP label set"},
-	{"loki-rules.yaml", "the estate's log rules: NixosUpgradeFailed"},
-	{"blackbox.yaml", "the prober; probes are the estate's ScrapeConfigs"},
-	{"dashboards/estate-overview.json", "Grafana dashboard: the estate's revisions, alerts, mesh and ingest"},
-	{"dashboards/fort-overview.json", "Grafana dashboard: one fort's host, its units and its logs"},
-	{"forts.inventory.yaml", "grafana-admin's seeding record"},
-	{"kustomization.yaml", "the list; grafana-admin.sops.yaml listed-but-absent until mint"},
+// owned marks the estate's files (● in the report, never compared with
+// the render): the Alertmanager config is the estate's opt-in edit, the
+// inventory is mint's record, the kustomization is the list an overlay
+// swaps entries in. The rest are ◆ defaults (oss/forts#345).
+var stackFiles = []struct {
+	name, note string
+	owned      bool
+}{
+	{"namespace.yaml", "monitoring-central, apart from the edge stack's namespace", false},
+	{"central-prometheus.yaml", "the remote-write receiver and the fleet rules; the history, on the fort's disk", false},
+	{"servicemonitors-central.yaml", "the operator-managed half, scraped by the hub's edge", false},
+	{"alertmanager-central.yaml", "the central Alertmanager", false},
+	{"alertmanager-config.yaml", "the committed config: a null receiver until the estate opts a notifier in", true},
+	{"mesh-services.yaml", "NodePorts 30990 (remote_write) and 31100 (Loki push)", false},
+	{"grafana.yaml", "grafana.<hostname>; the edge Alertmanagers arrive as datasources", false},
+	{"loki.yaml", "single binary, chunks on the filesystem, the OTLP label set; the ruler's links resolve at grafana.<hostname>", false},
+	{"loki-rules.yaml", "the estate's log rules: NixosUpgradeFailed", false},
+	{"blackbox.yaml", "the prober; probes are the estate's ScrapeConfigs", false},
+	{"dashboards/estate-overview.json", "Grafana dashboard: the estate's revisions, alerts, mesh and ingest", false},
+	{"dashboards/fort-overview.json", "Grafana dashboard: one fort's host, its units and its logs", false},
+	{"forts.inventory.yaml", "grafana-admin's seeding record", true},
+	{"kustomization.yaml", "the list; grafana-admin.sops.yaml listed-but-absent until mint", true},
 }
 
 // stackFileNames is what check requires: the stack's files.
@@ -126,7 +133,11 @@ func planHub(root, fort string, core coreEstate, hub *Hub, p *kit.Plan) error {
 		if err != nil {
 			return err
 		}
-		p.New(filepath.Join(stackDir(fort), f.name), f.note, content)
+		if f.owned {
+			p.New(filepath.Join(stackDir(fort), f.name), f.note, content)
+		} else {
+			p.Default(filepath.Join(stackDir(fort), f.name), f.note, content)
+		}
 	}
 
 	// The subscription.
@@ -136,7 +147,7 @@ func planHub(root, fort string, core coreEstate, hub *Hub, p *kit.Plan) error {
 		if err != nil {
 			return err
 		}
-		p.New(servesPath(fort, s.Name), "this estate's own forts: "+hubDir(fort)+"/ through the flux-system source", content)
+		p.Default(servesPath(fort, s.Name), "this estate's own forts: "+hubDir(fort)+"/ through the flux-system source", content)
 	}
 	skust := filepath.Join(servesDir(fort), "kustomization.yaml")
 	if kit.Exists(root, skust) {

@@ -64,6 +64,7 @@ spec:
         alertmanager_url: http://alertmanager-operated.monitoring-central.svc.cluster.local:9093
         enable_alertmanager_v2: true
         enable_api: true
+        external_url: https://grafana.{{ .Hostname }}
 
     sidecar:
       rules:

@@ -15,6 +15,41 @@ table in [monitoring.md](monitoring.md), "The verbs".
 | `nixos/hosts/<hub>/default.nix` | the `monitoring-hub` module import and `sfi.monitoring-hub.enable = true` | `scaffold` appends both; `check` requires both. |
 | `flux/hub/<hub>/kustomization.yaml` | `- <fort>.yaml` | `scaffold` adds, `dismantle` removes, `check` requires one per fort. |
 
+## The three classes
+
+Every file this layer renders has a class, and the mark the report
+prints is the class (oss/forts#345; the core's
+[rendered-tree.md](https://forge.streetfortress.cloud/oss/forts/src/branch/main/docs/reference/rendered-tree.md)
+has the rule in full):
+
+| mark | class | the rule |
+| --- | --- | --- |
+| `◆` | default | the layer owns the content: equal to the render, or `check` warns; `scaffold --refresh` rewrites it |
+| `○` | anchored | the layer owns some lines: the render's lines present, the estate appends, never rewritten |
+| `●` | owned | the estate's from the first commit: seeded once, never compared, never rewritten |
+
+On this layer's render:
+
+- **defaults (`◆`)**: the edge stack's files but the Alertmanager
+  config; `push-metrics.yaml`; each controller's `kustomization.yaml`
+  and `namespace.yaml`; the hub stack's files but the Alertmanager
+  config, the inventory and the kustomization; the hub's file per fort
+  (`flux/hub/<hub>/<fort>.yaml`); the subscription.
+- **owned (`●`)**: the two Alertmanager configs (the estate's opt-in
+  edit); every `release.yaml` and `repository.yaml` (the estate's
+  renovate moves their pins); `forts.inventory.yaml` (mint's record);
+  the two layer files (the estate's intent); the certificate and the
+  listener.
+- **anchored (`○`)**: every kustomization the verbs append to, and
+  `cluster-vars.yaml`.
+
+**A change to a default is a patch beside it, not an edit of it.** The
+anchored kustomization that lists the default takes a `patches:` entry
+and the patch file sits next to it; the default then regenerates under
+the patch. A change every estate wants goes upstream as the new default
+— the kubelet drop below arrived that way. A value one estate sets goes
+into a table as a knob — `[edge] scrape_interval` arrived that way.
+
 ## The two layer files
 
 `layers/monitoring/estate.toml` is `[push]`: both streams on unless a
@@ -114,6 +149,23 @@ Prometheus CR: it adds `remoteWrite` to the hub's NodePort 30990 at
 because Go's dialer retries every answer, and the paging path should not
 depend on dialer behaviour. The push carries no authentication; the mesh
 is the boundary.
+
+**The kubelet scrape drops the control plane's histograms.** k3s runs
+the API server, kine, the scheduler and the kubelet in one process with
+one registry, so the kubelet's `/metrics` serves the API server's and
+kine's latency histograms too: on a fleet of six forts those were 190k
+of 380k series, about half the hub's ingest, and nothing read them
+(sfi/estate-hub#146). `servicemonitors.yaml` drops the buckets and the
+control-plane families at the scrape, on both endpoints through one
+YAML anchor, and keeps `apiserver_request_total` and the `_sum`/`_count`
+pairs. cAdvisor's per-task, blkio and per-interface error series go
+with them. `push-metrics.yaml` drops the Go runtime internals of every
+exporter at the seam, where the hub has no use for them and the edge
+may keep them.
+
+**The scrape interval is a knob.** `prometheus-edge.yaml` renders
+`scrapeInterval` from `[edge] scrape_interval`
+([monitoring.md](monitoring.md)), 30s by default.
 
 ## The controllers
 
@@ -248,6 +300,13 @@ that can write PrometheusRule, ScrapeConfig and ConfigMap in
 `monitoring-central` and nothing else: a fort file that names another
 kind or namespace fails to apply, which is the guard. Flux is the
 reconciler, so a dismantled fort leaves by prune.
+
+**Loki's ruler names Grafana.** The ruler builds each alert's
+`GeneratorURL` as a Grafana Explore path; without `external_url` it ships
+`/explore?left=…` and every Discord source link from a Loki rule is a
+dead string. `loki.yaml` sets it to `grafana.<hostname>`.
+`NixosUpgradeFailed` names the fort once when `host` and `cluster` are
+the same word (they are, on every fort).
 
 ## The watched side
 

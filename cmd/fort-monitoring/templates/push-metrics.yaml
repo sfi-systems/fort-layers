@@ -6,3 +6,7 @@ metadata:
 spec:
   remoteWrite:
     - url: http://${HUB_MESH_IP}:30990/api/v1/write
+      writeRelabelConfigs:
+        - sourceLabels: [__name__]
+          regex: 'go_.*|process_(open_fds|max_fds|virtual_memory_.*|start_time_seconds|network_.*)'
+          action: drop

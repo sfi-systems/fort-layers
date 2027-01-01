@@ -20,4 +20,4 @@ data:
             labels:
               severity: warning
             annotations:
-              summary: nixos-rebuild failed on {{ $labels.host }} ({{ $labels.cluster }}) — host stayed on its previous generation
+              summary: nixos-rebuild failed on {{ $labels.host }}{{ if ne $labels.host $labels.cluster }} ({{ $labels.cluster }}){{ end }} — host stayed on its previous generation

@@ -1,3 +1,6 @@
 [push]
 metrics = {{ .Metrics }}
 logs = {{ .Logs }}
+
+# [edge]
+# scrape_interval = "30s"

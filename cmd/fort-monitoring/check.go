@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
 	"forge.streetfortress.cloud/oss/fort-layers/internal/tools"
@@ -91,12 +92,24 @@ func check(args []string, w io.Writer) error {
 		errs += kit.Report(w, role.Dir(), ctx.estateFindings(), annotate)
 	}
 	for _, f := range forts {
-		errs += kit.Report(w, f, ctx.fortFindings(f), annotate)
+		errs += kit.Report(w, f, append(ctx.fortFindings(f), ctx.driftFindings(f)...), annotate)
 	}
 	if errs > 0 {
 		return fmt.Errorf("%d error(s)", errs)
 	}
 	return nil
+}
+
+// driftFindings (oss/forts#345): the fort's ◆ defaults against what this
+// release renders — the plan built and not applied. A fort the plan
+// refuses (no manifest, no shape yet) has its reasons in the other
+// findings; nothing is said here.
+func (c checkCtx) driftFindings(fort string) []kit.Finding {
+	p, _, err := planScaffold(c.root, fort)
+	if err != nil {
+		return nil
+	}
+	return kit.DriftFindings(c.root, p.Defaults, "fort monitoring scaffold "+fort+" --refresh")
 }
 
 type checkCtx struct {
@@ -115,6 +128,11 @@ type checkCtx struct {
 // hub fort's declarations at both ends.
 func (c checkCtx) estateFindings() []kit.Finding {
 	out := []kit.Finding{{Level: kit.Info, Dir: "push", Msg: c.est.PushList()}}
+	if _, err := time.ParseDuration(c.est.ScrapeInterval()); err != nil {
+		out = append(out, kit.Finding{Level: kit.Error, Dir: role.EstatePath(), Msg: "[edge] scrape_interval " + c.est.ScrapeInterval() + " is not a duration (30s, 1m)"})
+	} else {
+		out = append(out, kit.Finding{Level: kit.Info, Dir: "edge", Msg: "scrape interval " + c.est.ScrapeInterval()})
+	}
 	declared, err := role.FortNames(c.root)
 	if err != nil {
 		return append(out, kit.Finding{Level: kit.Error, Dir: role.FortsDir(), Msg: err.Error()})

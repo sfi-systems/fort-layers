@@ -43,7 +43,7 @@ spec:
   externalUrl: http://${MESH_IP}:30909
   replicas: 1
   serviceAccountName: prometheus-edge
-  scrapeInterval: 15s
+  scrapeInterval: {{ .ScrapeInterval }}
   evaluationInterval: 60s
 
   retention: 24h

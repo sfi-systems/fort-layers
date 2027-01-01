@@ -653,3 +653,71 @@ func TestReportNextFollowsThePlan(t *testing.T) {
 		t.Errorf("second run: %q", s)
 	}
 }
+
+// The three classes on this layer's render (oss/forts#345): a hand edit
+// of a ◆ default is named by the gate and by a re-run, left alone, and
+// rewritten by --refresh; an edit of the estate's Alertmanager config
+// is nobody's business; the knob renders into the default.
+func TestDefaultsDriftAndRefresh(t *testing.T) {
+	root := estate(t)
+	scaffoldAll(t, root)
+	out, err := gate(t)
+	if err != nil || !strings.Contains(out, "◆ defaults match this release's render") {
+		t.Fatalf("fresh render: %v\n%s", err, out)
+	}
+	sm := filepath.Join(monitoringConfigs, "servicemonitors.yaml")
+	am := filepath.Join(monitoringConfigs, "alertmanager-config.yaml")
+	write(t, root, sm, read(t, root, sm)+"# a hand edit\n")
+	write(t, root, am, read(t, root, am)+"      - name: notify\n")
+	out, err = gate(t)
+	if err != nil {
+		t.Fatalf("a drifted default is a warning, not an error: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "! "+sm+": differs from what this release renders") || !strings.Contains(out, "fort monitoring scaffold edge --refresh") || strings.Contains(out, am+": differs") {
+		t.Errorf("gate:\n%s", out)
+	}
+	p, _, err := planScaffold(root, "edge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !contains(strings.Join(p.Drift, " "), sm) || len(p.Actions) != 0 {
+		t.Errorf("re-run names the drift and writes nothing: drift %v actions %+v", p.Drift, p.Actions)
+	}
+	var rep bytes.Buffer
+	p.Report(&rep, "t")
+	if !strings.Contains(rep.String(), "○ "+sm+"  (differs from the render") {
+		t.Errorf("report:\n%s", rep.String())
+	}
+	p, _, err = planScaffoldOpts(root, "edge", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Actions) != 1 || p.Actions[0].Path != sm || p.Actions[0].Mark != kit.MarkSeeded {
+		t.Fatalf("--refresh rewrites the one drifted default: %+v", p.Actions)
+	}
+	apply(t, p)
+	if strings.Contains(read(t, root, sm), "# a hand edit") || !strings.HasSuffix(read(t, root, am), "      - name: notify\n") {
+		t.Error("--refresh touched the wrong file")
+	}
+	if !strings.Contains(read(t, root, sm), "kubelet_runtime_operations") {
+		t.Error("the kubelet drop is the default")
+	}
+	// The knob.
+	if !strings.Contains(read(t, root, filepath.Join(monitoringConfigs, "prometheus-edge.yaml")), "scrapeInterval: 30s") {
+		t.Error("the edge scrapes at 30s by default")
+	}
+	write(t, root, "layers/monitoring/estate.toml", "[push]\nmetrics = true\nlogs = true\n[edge]\nscrape_interval = \"15s\"\n")
+	out, _ = gate(t)
+	if !strings.Contains(out, "! "+filepath.Join(monitoringConfigs, "prometheus-edge.yaml")+": differs") || !strings.Contains(out, "scrape interval 15s") {
+		t.Errorf("a changed knob is a drifted default until --refresh:\n%s", out)
+	}
+	p, _, _ = planScaffoldOpts(root, "edge", true)
+	apply(t, p)
+	if !strings.Contains(read(t, root, filepath.Join(monitoringConfigs, "prometheus-edge.yaml")), "scrapeInterval: 15s") {
+		t.Error("--refresh renders the knob")
+	}
+	write(t, root, "layers/monitoring/estate.toml", "[push]\nmetrics = true\n[edge]\nscrape_interval = \"soon\"\n")
+	if out, err := gate(t); err == nil || !strings.Contains(out, "is not a duration") {
+		t.Errorf("a bad knob is an error:\n%s", out)
+	}
+}

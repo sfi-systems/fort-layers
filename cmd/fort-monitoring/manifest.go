@@ -32,6 +32,22 @@ import (
 // Estate is layers/monitoring/estate.toml.
 type Estate struct {
 	Push *Push `toml:"push"`
+	Edge *Edge `toml:"edge"`
+}
+
+// Edge is the [edge] table: the knobs of the edge stack an estate sets.
+// ScrapeInterval is the edge Prometheus's; 30s when absent (forts'
+// estate-hub#146: 15s doubled the samples of a fleet read at hours).
+type Edge struct {
+	ScrapeInterval string `toml:"scrape_interval"`
+}
+
+// ScrapeInterval is the edge Prometheus's scrape interval, 30s by default.
+func (e Estate) ScrapeInterval() string {
+	if e.Edge == nil || e.Edge.ScrapeInterval == "" {
+		return "30s"
+	}
+	return e.Edge.ScrapeInterval
 }
 
 // Push is the [push] table. Both default to on: an estate that names a
@@ -205,16 +221,37 @@ var fluentBitDir = filepath.Join(controllersDir, fluentBitName)
 // The edge stack's files under monitoringConfigs, in the kustomization's
 // order; the kustomization itself renders from a template (the push's
 // patch entry is conditional).
-var edgeFiles = []struct{ name, note string }{
-	{"prometheus-edge.yaml", "the edge Prometheus: 24h local, rules and monitors everywhere but scope central"},
-	{"alertmanager-edge.yaml", "the edge Alertmanager: pages with the mesh down; its UI on mesh NodePort 30993"},
-	{"alertmanager-config.yaml", "the committed config: a null receiver until the estate opts a notifier in"},
-	{"servicemonitors.yaml", "kube-state-metrics, kubelet and cadvisor"},
-	{"podmonitors.yaml", "traefik, flux, cert-manager"},
-	{"node-exporter.yaml", "the host's node_exporter (NixOS, 9100 on the mesh), scraped through a headless Service"},
-	{"rules-edge.yaml", "\"this cluster is unhealthy\": evaluates and pages with the mesh down"},
-	{"mesh-services-edge.yaml", "NodePorts 30909 (Prometheus UI) and 30993 (Alertmanager UI, silences)"},
-	{"ops-read.yaml", "the labelled read rule the core's ops-ro-layers-read aggregates (forts#169)"},
+// owned marks the files the estate owns from the first commit (● in the
+// report, never compared with the render): the Alertmanager config is
+// the estate's opt-in edit. Every other edge file is a ◆ default: equal
+// to the render, or the gate says so (oss/forts#345). A .gotpl beside a
+// name renders with edgeView; a plain file is copied.
+var edgeFiles = []struct {
+	name, note string
+	owned      bool
+}{
+	{"prometheus-edge.yaml", "the edge Prometheus: 24h local, rules and monitors everywhere but scope central", false},
+	{"alertmanager-edge.yaml", "the edge Alertmanager: pages with the mesh down; its UI on mesh NodePort 30993", false},
+	{"alertmanager-config.yaml", "the committed config: a null receiver until the estate opts a notifier in", true},
+	{"servicemonitors.yaml", "kube-state-metrics, kubelet and cadvisor; the kubelet scrape drops the k3s control-plane histograms", false},
+	{"podmonitors.yaml", "traefik, flux, cert-manager", false},
+	{"node-exporter.yaml", "the host's node_exporter (NixOS, 9100 on the mesh), scraped through a headless Service", false},
+	{"rules-edge.yaml", "\"this cluster is unhealthy\": evaluates and pages with the mesh down", false},
+	{"mesh-services-edge.yaml", "NodePorts 30909 (Prometheus UI) and 30993 (Alertmanager UI, silences)", false},
+	{"ops-read.yaml", "the labelled read rule the core's ops-ro-layers-read aggregates (forts#169)", false},
+}
+
+// edgeView is what the edge templates render from.
+type edgeView struct {
+	ScrapeInterval string
+}
+
+// renovateOwned: a controller's release.yaml and repository.yaml carry
+// chart pins the estate's renovate moves, so the estate owns them from
+// the first commit; its kustomization.yaml and namespace.yaml are ◆
+// defaults.
+func renovateOwned(file string) bool {
+	return file == "release.yaml" || file == "repository.yaml"
 }
 
 // The three controllers the edge stack needs, each a directory under

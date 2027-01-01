@@ -243,3 +243,71 @@ func TestKustomizationReaches(t *testing.T) {
 		t.Error("reached with no kustomization.yaml")
 	}
 }
+
+// The ◆ default (oss/forts#345): written when absent, as planned when
+// equal, drift when different and left alone, rewritten under Refresh;
+// DriftFindings says the same from check's side; the diff is diff -u's
+// shape without the binary.
+func TestPlanDefault(t *testing.T) {
+	root := estate(t)
+	render := []byte("a: 1\n")
+	p := &Plan{Root: root}
+	p.Default("flux/x/default.yaml", "a default", render)
+	p.Default("layers/example/estate.toml", "an owned file", nil) // exists, differs: drift, not an action
+	if len(p.Actions) != 1 || p.Actions[0].Mark != MarkSeeded || len(p.Drift) != 1 || p.Drift[0] != "layers/example/estate.toml" || len(p.Defaults) != 2 {
+		t.Fatalf("actions %+v drift %v defaults %d", p.Actions, p.Drift, len(p.Defaults))
+	}
+	var out bytes.Buffer
+	p.Report(&out, "t")
+	if !strings.Contains(out.String(), "◆ flux/x/default.yaml") || !strings.Contains(out.String(), "○ layers/example/estate.toml  (differs from the render") {
+		t.Errorf("report:\n%s", out.String())
+	}
+	if err := p.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(root, "flux/x/default.yaml")); string(raw) != "a: 1\n" {
+		t.Errorf("default written: %q", raw)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(root, "layers/example/estate.toml")); !strings.Contains(string(raw), "store") {
+		t.Error("drift was rewritten without Refresh")
+	}
+	// A re-run: the default matches, the drift stands.
+	q := &Plan{Root: root}
+	q.Default("flux/x/default.yaml", "", render)
+	if len(q.Actions) != 0 || len(q.Present) != 1 {
+		t.Errorf("re-run: %+v %v", q.Actions, q.Present)
+	}
+	fs := DriftFindings(root, p.Defaults, "fort-example scaffold x --refresh")
+	if len(fs) != 1 || fs[0].Level != Warning || fs[0].Dir != "layers/example/estate.toml" || !strings.Contains(fs[0].Msg, "--refresh") {
+		t.Errorf("drift findings: %+v", fs)
+	}
+	if fs := DriftFindings(root, p.Defaults[:1], "x"); len(fs) != 1 || fs[0].Level != OK || !strings.Contains(fs[0].Msg, "1 ◆ defaults match") {
+		t.Errorf("all match: %+v", fs)
+	}
+	if fs := DriftFindings(root, []Rendered{{Path: "flux/none.yaml"}}, "x"); fs != nil {
+		t.Errorf("no default exists: %+v", fs)
+	}
+	// Refresh rewrites the drifted default and nothing else.
+	r := &Plan{Root: root, Refresh: true}
+	r.Default("layers/example/estate.toml", "the file", []byte("fresh = true\n"))
+	if len(r.Actions) != 1 || r.Actions[0].Mark != MarkSeeded || !strings.HasPrefix(r.Actions[0].Note, "refreshed") || len(r.Drift) != 0 {
+		t.Fatalf("refresh plan: %+v", r.Actions)
+	}
+	if err := r.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(root, "layers/example/estate.toml")); string(raw) != "fresh = true\n" {
+		t.Errorf("refreshed: %q", raw)
+	}
+	if d := DriftDiff(root, Rendered{Path: "layers/example/estate.toml", Content: []byte("fresh = false\n")}); !strings.Contains(d, "-fresh = true") || !strings.Contains(d, "+fresh = false") {
+		t.Errorf("diff:\n%s", d)
+	}
+}
+
+func TestUnifiedDiff(t *testing.T) {
+	got := UnifiedDiff("x (committed)", "x (render)", "a\nb\nc\nd\ne\nf\ng\nh\ni\n", "a\nb\nc\nd\nE\nf\ng\nh\ni\nj\n")
+	want := "--- x (committed)\n+++ x (render)\n@@ -2,8 +2,9 @@\n b\n c\n d\n-e\n+E\n f\n g\n h\n i\n+j\n"
+	if got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}

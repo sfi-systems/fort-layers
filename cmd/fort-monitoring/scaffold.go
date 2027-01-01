@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
@@ -64,6 +65,8 @@ type hubView struct {
 
 func scaffoldCmd(args []string) error {
 	fs := flag.NewFlagSet("scaffold", flag.ContinueOnError)
+	refresh := fs.Bool("refresh", false, "rewrite the ◆ defaults that differ from this release's render (never a ● or ○ file)")
+	diff := fs.Bool("diff", false, "print the difference per ◆ default that differs, and write nothing")
 	var pos []string
 	for len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		pos = append(pos, args[0])
@@ -73,7 +76,7 @@ func scaffoldCmd(args []string) error {
 		return err
 	}
 	if len(pos) != 1 || fs.NArg() > 0 {
-		return errors.New("usage: fort monitoring scaffold <fort>")
+		return errors.New("usage: fort monitoring scaffold <fort> [--refresh | --diff]")
 	}
 	fort := pos[0]
 	root, err := kit.Root()
@@ -83,9 +86,19 @@ func scaffoldCmd(args []string) error {
 	// Read before the plan applies: a hub fort's file is written by this run
 	// exactly when it was absent, and the report must say so.
 	fileWritten := !kit.Exists(root, role.FortPath(fort))
-	p, summary, err := planScaffold(root, fort)
+	p, summary, err := planScaffoldOpts(root, fort, *refresh)
 	if err != nil {
 		return err
+	}
+	if *diff {
+		p.Report(os.Stdout, "fort monitoring scaffold "+fort+" --diff")
+		for _, d := range p.Defaults {
+			if slices.Contains(p.Drift, d.Path) {
+				fmt.Fprint(os.Stdout, kit.DriftDiff(root, d))
+			}
+		}
+		fmt.Fprintf(os.Stdout, "\nnothing written (--diff). fort monitoring scaffold %s --refresh takes this release's defaults\n", fort)
+		return nil
 	}
 	if err := p.Apply(); err != nil {
 		return err
@@ -102,6 +115,12 @@ func scaffoldCmd(args []string) error {
 // planScaffold builds the plan for one fort. Returns the shape's note
 // for the report's title.
 func planScaffold(root, fort string) (*kit.Plan, string, error) {
+	return planScaffoldOpts(root, fort, false)
+}
+
+// planScaffoldOpts is planScaffold with the refresh switch: a plan that
+// rewrites the ◆ defaults that drifted (kit.Plan.Refresh).
+func planScaffoldOpts(root, fort string, refresh bool) (*kit.Plan, string, error) {
 	if !kit.ValidFortName(fort) {
 		return nil, "", fmt.Errorf("%q is not a fort name", fort)
 	}
@@ -130,7 +149,7 @@ func planScaffold(root, fort string) (*kit.Plan, string, error) {
 			return nil, "", err
 		}
 	}
-	p := &kit.Plan{Root: root}
+	p := &kit.Plan{Root: root, Refresh: refresh}
 	isHub := hasHub && core.isHubFort(fort)
 
 	// The fort's own file: the positive declaration that the hub watches
@@ -194,7 +213,7 @@ func planScaffold(root, fort string) (*kit.Plan, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		p.New(hubFilePath(h.Fort, fort), note, file)
+		p.Default(hubFilePath(h.Fort, fort), note, file)
 		item := fort + ".yaml"
 		if kit.Exists(root, hubKustomization(h.Fort)) {
 			if err := p.Append(hubKustomization(h.Fort), "+ "+item, func(s string) (string, error) {
@@ -241,7 +260,11 @@ func planScaffold(root, fort string) (*kit.Plan, string, error) {
 						return nil, "", err
 					}
 					notes := map[string]string{"release.yaml": "fluent-bit ships container, journal and audit logs to http://${" + hubVar + "}:31100", "repository.yaml": "the fluent helm repository", "kustomization.yaml": "the controller's list"}
-					p.New(filepath.Join(fluentBitDir, f), notes[f], content)
+					if renovateOwned(f) {
+						p.New(filepath.Join(fluentBitDir, f), notes[f], content)
+					} else {
+						p.Default(filepath.Join(fluentBitDir, f), notes[f], content)
+					}
 				}
 				if err := p.Append(kust, "+ "+fluentBitName, func(s string) (string, error) {
 					if kit.ListsResource(s, fluentBitName) {
@@ -277,12 +300,23 @@ func planEdge(root string, est Estate, hasHub bool, p *kit.Plan) error {
 	if !kit.Exists(root, ctrlKust) {
 		return fmt.Errorf("no %s — the core's fort init renders the controllers this layer adds the operator to", ctrlKust)
 	}
+	view := edgeView{ScrapeInterval: est.ScrapeInterval()}
 	for _, f := range edgeFiles {
-		content, err := templates.ReadFile("templates/edge/" + f.name)
+		var content []byte
+		var err error
+		if _, err = templates.ReadFile("templates/edge/" + f.name + ".gotpl"); err == nil {
+			content, err = render("edge/"+f.name+".gotpl", view)
+		} else {
+			content, err = templates.ReadFile("templates/edge/" + f.name)
+		}
 		if err != nil {
 			return err
 		}
-		p.New(filepath.Join(monitoringConfigs, f.name), f.note, content)
+		if f.owned {
+			p.New(filepath.Join(monitoringConfigs, f.name), f.note, content)
+		} else {
+			p.Default(filepath.Join(monitoringConfigs, f.name), f.note, content)
+		}
 	}
 	kust := filepath.Join(monitoringConfigs, "kustomization.yaml")
 	if !kit.Exists(root, kust) {
@@ -315,7 +349,11 @@ func planEdge(root string, est Estate, hasHub bool, p *kit.Plan) error {
 			if !ok {
 				note = c.note
 			}
-			p.New(filepath.Join(controllersDir, c.name, f), note, content)
+			if renovateOwned(f) {
+				p.New(filepath.Join(controllersDir, c.name, f), note, content)
+			} else {
+				p.Default(filepath.Join(controllersDir, c.name, f), note, content)
+			}
 		}
 		name := c.name
 		if err := p.Append(ctrlKust, "+ "+name, func(s string) (string, error) {
@@ -339,7 +377,7 @@ func planPush(root string, p *kit.Plan) error {
 	if err != nil {
 		return err
 	}
-	p.New(filepath.Join(monitoringConfigs, pushFile), "the edge Prometheus remote-writes to http://${"+hubVar+"}:30990", patch)
+	p.Default(filepath.Join(monitoringConfigs, pushFile), "the edge Prometheus remote-writes to http://${"+hubVar+"}:30990; the seam drops the Go runtime series", patch)
 	kust := filepath.Join(monitoringConfigs, "kustomization.yaml")
 	if !kit.Exists(root, kust) {
 		return nil // rendered this run, with the patch entry included

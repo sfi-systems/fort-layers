@@ -55,3 +55,17 @@ wrapped with the tool set on PATH, and exports every
 `modules/<role>/<name>.nix` as `nixosModules.<role>-<name>`. An estate
 pins this flake once (`fort layer add <url>#<role>`), and the gate runs
 `nix run ./nixos#fort-<role> -- check --all` at that pin.
+
+## The classes on a plan
+
+`Plan.New` plans a `●` file the estate owns: never overwritten.
+`Plan.Append` plans an edit of a `○` file: the lines present, nothing
+rewritten. `Plan.Default` plans a `◆` default (oss/forts#345): written
+when absent, as planned when equal to the render, drift when different
+— `Plan.Drift`, named in the report, left alone — and rewritten when
+`Plan.Refresh` is set. `Plan.Defaults` records every default the plan
+rendered, so a role's `check` can call `kit.DriftFindings(root,
+p.Defaults, "<the refresh verb>")` on a plan it built and did not apply:
+a warning per drifted default, one ✓ when all match, nothing when none
+exists. `kit.DriftDiff` and `kit.UnifiedDiff` print a difference in
+`diff -u`'s shape without the binary.
