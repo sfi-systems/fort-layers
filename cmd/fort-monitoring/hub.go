@@ -175,9 +175,14 @@ func planHub(root, fort string, core coreEstate, hub *Hub, p *kit.Plan) error {
 		}
 		p.New(skust, "the hub's subscriptions", content)
 	}
+	// The stack's entry asks check's question (hubFindings), not a
+	// narrower one: an overlay entry that includes the stack already
+	// reaches it, and a literal entry beside it applies the stack twice
+	// (#31). No overlay includes serves, so its test stays literal.
+	reached := kit.KustomizationReaches(root, appsDir(fort), stackName)
 	if err := p.Append(apps, "+ "+stackName+", "+servesName, func(s string) (string, error) {
 		for _, item := range []string{stackName, servesName} {
-			if kit.ListsResource(s, item) {
+			if kit.ListsResource(s, item) || (item == stackName && reached) {
 				continue
 			}
 			var err error

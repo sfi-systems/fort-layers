@@ -298,6 +298,43 @@ func TestScaffoldRendersTheHub(t *testing.T) {
 	}
 }
 
+// A second layer's overlay holds the swap point: the apps kustomization
+// lists the overlay directory, whose kustomization includes the stack.
+// Scaffold asks check's question of that file, so it appends no second
+// stack entry — kustomize would apply the stack twice (#31).
+func TestScaffoldLeavesAnOverlayEntry(t *testing.T) {
+	root := estate(t)
+	scaffoldAll(t, root)
+	apps := filepath.Join(appsDir("hub"), "kustomization.yaml")
+	swapped := strings.Replace(read(t, root, apps), "  - "+stackName+"\n", "  - monitoring-estates\n", 1)
+	write(t, root, apps, swapped)
+	write(t, root, filepath.Join(appsDir("hub"), "monitoring-estates", "kustomization.yaml"), "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - ../"+stackName+"\n  - thanos.yaml\n")
+	p, _, err := planScaffold(root, "hub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range p.Actions {
+		if a.Path == apps {
+			t.Errorf("the apps kustomization got an action: %+v", a)
+		}
+	}
+	apply(t, p)
+	if s := read(t, root, apps); s != swapped {
+		t.Errorf("apps kustomization changed:\n%s", s)
+	}
+	// An overlay that does not include the stack reaches nothing: the
+	// entry is appended, as before.
+	write(t, root, filepath.Join(appsDir("hub"), "monitoring-estates", "kustomization.yaml"), "resources:\n  - thanos.yaml\n")
+	p, _, err = planScaffold(root, "hub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	apply(t, p)
+	if s := read(t, root, apps); !strings.HasSuffix(s, "  - "+stackName+"\n") {
+		t.Errorf("no entry appended when nothing reaches the stack:\n%s", s)
+	}
+}
+
 // An estate with no hub still gets the edge stack: each cluster watches
 // itself, alerts land in the edge Alertmanager, and the gate is green
 // with no hub-shaped render asked for.

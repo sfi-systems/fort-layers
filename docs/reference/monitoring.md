@@ -172,7 +172,9 @@ dashboards distribution:
   kustomize and patches it. This layer's check accepts that shape (#4):
   the entry counts when its own kustomization includes the stack, one
   hop deep — what else the overlay holds is the second layer's own
-  check's work. A Thanos sidecar is a patch on the central
+  check's work. Scaffold asks the same question before it appends the
+  entry, so a re-run (`--refresh` included) leaves the overlay's entry
+  alone and adds no second one (#31). A Thanos sidecar is a patch on the central
   Prometheus CR; a query tier repoints Grafana's datasource url and
   keeps the uid (`fenqsyb8rfke8c` / `cenug0ko9f4zkd` — the contract a
   dashboard names).
