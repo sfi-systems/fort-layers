@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 // What this role reads of the core's files, loosely (kit.CoreEstate,

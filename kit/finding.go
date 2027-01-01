@@ -30,7 +30,8 @@ func Annotate() bool { return os.Getenv("GITEA_ACTIONS") == "true" }
 // Report prints one heading's findings and returns its error count.
 // The shape is the core's `fort check` (reportFindings): facts first,
 // as `label  value` with no mark; then ✓ for ok, ! for a warning, ✗ for
-// an error. Success is terse, failure is verbose. A heading with no
+// an error, each with the path it is about, so a reader finds the file
+// on every line and a message need not repeat it. A heading with no
 // findings prints nothing. An unknown level is an error that says so,
 // because a finding the switch loses quietly is the one failure a gate
 // must not have.
@@ -55,7 +56,7 @@ func Report(w io.Writer, heading string, findings []Finding, annotate bool) int 
 		switch f.Level {
 		case Info:
 		case OK:
-			fmt.Fprintf(w, "  ✓ %s\n", f.Msg)
+			fmt.Fprintf(w, "  ✓ %-40s %s\n", f.Dir, f.Msg)
 		case Warning:
 			fmt.Fprintf(w, "  ! %s: %s\n", f.Dir, f.Msg)
 			if annotate {

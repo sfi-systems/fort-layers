@@ -1,4 +1,4 @@
-module forge.streetfortress.cloud/oss/fort-layers
+module github.com/sfi-systems/fort-layers
 
 go 1.26.0
 

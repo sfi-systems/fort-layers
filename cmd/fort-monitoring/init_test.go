@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 func TestInitRendersWhatTheLoaderReads(t *testing.T) {

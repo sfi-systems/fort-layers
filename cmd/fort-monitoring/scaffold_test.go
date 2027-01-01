@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 const (
@@ -293,7 +293,7 @@ func TestScaffoldRendersTheHub(t *testing.T) {
 	}
 	// The gate: no error; the credential is the warning mint clears.
 	s, err := gate(t)
-	if err != nil || strings.Contains(s, "✗") || !contains(s, "the edge stack is rendered", "the central stack at", "grafana.hub.lofi", "certificate and listener", "opens 30990 and 31100", "fort monitoring mint hub") {
+	if err != nil || strings.Contains(s, "✗") || !contains(s, "the edge stack is rendered", "the central stack (grafana.hub.lofi)", "certificate and listener", "opens 30990 and 31100", "fort monitoring mint hub") {
 		t.Errorf("check --all: %v\n%s", err, s)
 	}
 }

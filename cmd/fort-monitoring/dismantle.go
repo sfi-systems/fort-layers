@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 // `fort monitoring dismantle <fort>` runs BEFORE the core's

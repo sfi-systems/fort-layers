@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 // `fort monitoring scaffold <fort>` renders the fort's side of the

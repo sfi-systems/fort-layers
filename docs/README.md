@@ -74,4 +74,4 @@ The seams are documented in [reference/monitoring.md](reference/monitoring.md), 
 
 ## Writing your own layer
 
-Start from the protocol ([forts' layers.md](https://github.com/sfi-systems/forts/blob/main/docs/reference/layers.md)) and this repo's [kit](reference/kit.md) — the helpers the role binaries share. A role is one binary, one directory in the estate (`layers/<role>/`), renders that append and never rewrite, and a check the estate's gate runs. The monitoring role is the worked example for all of it.
+[writing-a-layer.md](writing-a-layer.md) is the guide: why a layer is shaped the way it is, the five verbs, the three classes of a rendered file, the estate table, the flake and the gate. It builds on the protocol ([forts' layers.md](https://github.com/sfi-systems/forts/blob/main/docs/reference/layers.md)) and this repo's [kit](reference/kit.md), the Go module every layer imports. A role is one binary, one directory in the estate (`layers/<role>/`), renders in three classes, and a check the estate's gate runs. The monitoring role is the worked example for all of it.

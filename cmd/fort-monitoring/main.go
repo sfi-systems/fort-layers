@@ -19,10 +19,13 @@ import (
 	"fmt"
 	"os"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
-const role = kit.Layer("monitoring")
+// The role: the binary is fort-monitoring, the directory layers/monitoring/,
+// and the flake input an estate names this repository by is fort-layers
+// unless it renamed it.
+var role = kit.NewLayer("monitoring", "fort-layers")
 
 func main() {
 	if len(os.Args) < 2 {

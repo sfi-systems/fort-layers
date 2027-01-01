@@ -20,12 +20,27 @@ const Dir = "layers"
 // layer's per-fort file may take are the names the core declares.
 const CoreFortsDir = "forts"
 
-// Layer is one role by name: the binary is fort-<name>, the directory
-// is layers/<name>/.
-type Layer string
+// Layer is one role: the binary is fort-<Name>, the directory is
+// layers/<Name>/, and Input is the flake input name `fort layer add`
+// gives the repository that ships the role when the estate does not
+// rename it — the repository's last path label (forts' layers.md, 3).
+// The kit holds no default for it: the role names its own repository.
+type Layer struct {
+	Name  string
+	Input string
+}
+
+// NewLayer is the role a binary declares once: its name and the input
+// name of the repository it ships in.
+func NewLayer(name, input string) Layer {
+	if name == "" || input == "" {
+		panic("kit.NewLayer: a role has a name and a flake input name")
+	}
+	return Layer{Name: name, Input: input}
+}
 
 // Dir is the role's directory, repo-relative.
-func (l Layer) Dir() string { return filepath.Join(Dir, string(l)) }
+func (l Layer) Dir() string { return filepath.Join(Dir, l.Name) }
 
 // EstatePath is the role's estate declarations, repo-relative.
 func (l Layer) EstatePath() string { return filepath.Join(l.Dir(), "estate.toml") }
@@ -138,20 +153,18 @@ var fortRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 // and dashes, no leading or trailing dash.
 func ValidFortName(s string) bool { return fortRE.MatchString(s) }
 
-// DefaultInput is the flake input name `fort layer add` gives this
-// repository when the estate does not rename it.
-const DefaultInput = "fort-layers"
-
-// Input is the flake input the estate holds this layer under: what
-// `fort layer add <url>#<role>` named it, read from nixos/flake.nix.
-func (l Layer) Input(root string) string {
+// InputName is the flake input the estate holds this layer under: what
+// `fort layer add <url>#<role>` named it, read from the re-export line
+// in nixos/flake.nix; the role's own Input when the flake has no such
+// line yet.
+func (l Layer) InputName(root string) string {
 	raw, err := os.ReadFile(filepath.Join(root, "nixos/flake.nix"))
 	if err != nil {
-		return DefaultInput
+		return l.Input
 	}
-	re := regexp.MustCompile(`fort-` + regexp.QuoteMeta(string(l)) + `\s*=\s*inputs\.([a-z0-9-]+)\.packages`)
+	re := regexp.MustCompile(`fort-` + regexp.QuoteMeta(l.Name) + `\s*=\s*inputs\.([a-z0-9-]+)\.packages`)
 	if m := re.FindSubmatch(raw); m != nil {
 		return string(m[1])
 	}
-	return DefaultInput
+	return l.Input
 }

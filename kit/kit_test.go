@@ -32,7 +32,7 @@ func estate(t *testing.T) string {
 }
 
 func TestLayerPaths(t *testing.T) {
-	l := Layer("example")
+	l := NewLayer("example", "fort-layers")
 	if l.Dir() != "layers/example" || l.EstatePath() != "layers/example/estate.toml" || l.FortPath("hub") != "layers/example/forts/hub.toml" {
 		t.Errorf("paths: %s %s %s", l.Dir(), l.EstatePath(), l.FortPath("hub"))
 	}
@@ -40,8 +40,8 @@ func TestLayerPaths(t *testing.T) {
 
 func TestLoaders(t *testing.T) {
 	root := estate(t)
-	l := Layer("example")
-	if !l.Installed(root) || Layer("other").Installed(root) {
+	l := NewLayer("example", "fort-layers")
+	if !l.Installed(root) || NewLayer("other", "fort-layers").Installed(root) {
 		t.Error("Installed: example yes, other no")
 	}
 	var e struct{ Store string }
@@ -64,7 +64,7 @@ func TestLoaders(t *testing.T) {
 	if err != nil || strings.Join(names, ",") != "hub" {
 		t.Errorf("FortNames: %v %v", names, err)
 	}
-	none, err := Layer("other").FortNames(root)
+	none, err := NewLayer("other", "fort-layers").FortNames(root)
 	if err != nil || none != nil {
 		t.Errorf("FortNames of an uninstalled layer: %v %v", none, err)
 	}
@@ -153,7 +153,7 @@ func TestReport(t *testing.T) {
 	if n != 2 {
 		t.Errorf("errors: %d", n)
 	}
-	for _, want := range []string{"== hub", "k  v", "✓ fine", "! a: w", "::warning::a: w", "✗ b: e", "::error::b: e", "unknown finding level"} {
+	for _, want := range []string{"== hub", "k  v", "✓ layers/x", "fine", "! a: w", "::warning::a: w", "✗ b: e", "::error::b: e", "unknown finding level"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("lacks %q:\n%s", want, out.String())
 		}

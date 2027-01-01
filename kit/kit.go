@@ -1,15 +1,16 @@
-// Package kit is what the role binaries of fort-layers share: the
-// estate root, the layer's files and their loaders, the plan an author
-// verb prints and applies, the findings a check reports, the sops
-// calls, and the text editors for the files a layer appends to.
+// Package kit is what every layer binary builds on: the estate root,
+// the layer's files and their loaders, the plan an author verb prints
+// and applies, the findings a check reports, the sops calls, and the
+// text editors for the files a layer appends to. It is the public
+// package of this module (github.com/sfi-systems/fort-layers/kit), and
+// the roles of this repo import it the way any other layer does.
 //
-// Copied from sfi/forts cmd/fort at 56ee5cd — the commit before
-// forts#143 removed the layers from the core — and exported, so a role
-// here holds the same helpers the core's verbs hold, without importing
-// the core: its internal packages are closed, and a public Go API is a
-// decision after v0.1 (forts#144). A helper that changes here changes
-// for every role; a helper that changes in the core does not change
-// here, and that is the point of the copy.
+// It began as a copy of sfi/forts cmd/fort at 56ee5cd — the commit
+// before forts#143 removed the layers from the core — because the
+// core's internal packages are closed and a public Go API was a
+// decision after v0.1 (forts#144). 0.1.0 is that decision (#33): the
+// core still exports no Go API, and this is the one kit. The contract
+// a consumer holds is docs/reference/kit.md.
 //
 // The protocol a role speaks is forts' docs/layers.md: one binary,
 // fort-<role>, with init, scaffold, mint, check and dismantle; one

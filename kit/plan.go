@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/tools"
+	"github.com/sfi-systems/fort-layers/internal/tools"
 )
 
 // The marks every author verb reports in, the shape `fort scaffold`

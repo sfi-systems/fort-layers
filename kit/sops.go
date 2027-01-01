@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/tools"
+	"github.com/sfi-systems/fort-layers/internal/tools"
 )
 
 // Secrets is a role's only path to secret material: decrypt into

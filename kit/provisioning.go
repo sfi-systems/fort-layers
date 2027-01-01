@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/tools"
+	"github.com/sfi-systems/fort-layers/internal/tools"
 )
 
 // ProvisioningSecret reads one key of provisioning/secrets.yaml, the

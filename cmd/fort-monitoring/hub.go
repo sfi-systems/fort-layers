@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 // The hub's side of `fort monitoring scaffold <fort>`: what the fort that
@@ -232,7 +232,7 @@ func planHub(root, fort string, core coreEstate, hub *Hub, p *kit.Plan) error {
 	}
 
 	// The host: the ports.
-	importLine := hubModuleRef(role.Input(root)) + "  # the hub's ingest ports on the mesh (fort-layers, " + role.FortPath(fort) + ")"
+	importLine := hubModuleRef(role.InputName(root)) + "  # the hub's ingest ports on the mesh (fort-layers, " + role.FortPath(fort) + ")"
 	return p.Append(hostNix, "+ the monitoring-hub module: 30990, 31100 on the mesh interface", func(s string) (string, error) {
 		s, err := kit.NixEnsureImport(s, importLine)
 		if err != nil {

@@ -18,17 +18,21 @@ By implementing this as a "fort layer", we can now configure ALL of our estates 
 
 ```
 cmd/fort-<role>/      one go binary per role; the flake exports each as packages.fort-<role>
-internal/kit/         what the roles share, copied from sfi/forts (docs/reference/kit.md)
+kit/                  the Go module every layer imports — this repo's roles and yours (docs/reference/kit.md)
 internal/tools/       the declared tool set the wrappers carry on PATH
 modules/<role>/       the NixOS modules a role ships, as nixosModules.<role>-<name>
-docs/                 the hand-written introduction; docs/reference/ moves
-                      with the code — one page per role, and the kit's
+docs/                 the hand-written introduction and the guide to writing a layer;
+                      docs/reference/ moves with the code — one page per role, and the kit's
 ```
 
 A role reads `layers/<role>/estate.toml` and `layers/<role>/forts/<fort>.toml`
 in an estate, and writes no file of the core's. `nix develop` gives the
 Go toolchain and the tools; `go test ./...` is what CI runs on the
 checkout, and `nix build .#fort-<role>` is the binary an estate pins.
+
+A layer of your own lives in a repo of your own and imports the kit:
+`go get github.com/sfi-systems/fort-layers@v0.1.0`. [docs/writing-a-layer.md](docs/writing-a-layer.md)
+is the guide.
 
 ## Roles
 

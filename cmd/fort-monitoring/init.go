@@ -9,7 +9,7 @@ import (
 	"os"
 	"text/template"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 //go:embed templates

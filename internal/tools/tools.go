@@ -64,10 +64,10 @@ func Ensure(name string) error {
 	}
 	attr, ok := declared.Packaged[name]
 	if !ok {
-		return fmt.Errorf("%s is not in the layers' tool set — declare it in internal/tools/tools.json", name)
+		return fmt.Errorf("%s is not in the tool set — declare it in tools.json", name)
 	}
 	if _, err := exec.LookPath(name); err != nil {
-		return fmt.Errorf("%s is not on PATH. Install it with your package manager, or take the whole tool set: nix run <estate>/nixos#fort-<role> (or nix develop in a checkout of fort-layers). nixpkgs attribute: %s", name, attr)
+		return fmt.Errorf("%s is not on PATH. Install it with your package manager, or run the verb through the layer's wrapper, which carries the tool set: nix run <estate>/nixos#fort-<role>. nixpkgs attribute: %s", name, attr)
 	}
 	return nil
 }

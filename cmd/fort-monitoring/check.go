@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
-	"forge.streetfortress.cloud/oss/fort-layers/internal/tools"
+	"github.com/sfi-systems/fort-layers/internal/tools"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 // `fort monitoring check` is the layer's gate (forts' docs/layers.md:
@@ -278,7 +278,7 @@ func (c checkCtx) buildFinding(dir, ok, bad string) kit.Finding {
 	if _, err := cmd.Output(); err != nil {
 		return kit.Finding{Level: kit.Error, Dir: dir, Msg: "kustomize build: " + kit.LastLine(stderr.String()) + " — " + bad}
 	}
-	return kit.Finding{Level: kit.OK, Dir: dir, Msg: dir + " builds (" + ok + ")"}
+	return kit.Finding{Level: kit.OK, Dir: dir, Msg: "builds (" + ok + ")"}
 }
 
 // fortFindings is one fort: its declaration, its file for the hub, its
@@ -322,7 +322,7 @@ func (c checkCtx) fortFindings(fort string) []kit.Finding {
 	case !kit.ListsResource(string(kust), fort+".yaml"):
 		out = append(out, kit.Finding{Level: kit.Error, Dir: hubKustomization(c.hub.Fort), Msg: "does not list " + fort + ".yaml — the file exists and the hub's flux never applies it; fort monitoring scaffold " + fort + " adds the line"})
 	default:
-		out = append(out, kit.Finding{Level: kit.OK, Dir: rel, Msg: "hub file " + rel + ": " + note})
+		out = append(out, kit.Finding{Level: kit.OK, Dir: rel, Msg: "the hub file: " + note})
 	}
 	if cf.IsCluster() {
 		vars := clusterVarsPath(fort)
@@ -376,7 +376,7 @@ func (c checkCtx) hubFindings(fort string, hub *Hub) []kit.Finding {
 		if len(missing) > 0 {
 			out = append(out, kit.Finding{Level: kit.Error, Dir: stack, Msg: "lacks " + strings.Join(missing, ", ") + " — " + scaffold + " fills the gap"})
 		} else if !legacy {
-			out = append(out, kit.Finding{Level: kit.OK, Dir: stack, Msg: "the central stack at " + stack + " (grafana." + hub.Hostname + ")"})
+			out = append(out, kit.Finding{Level: kit.OK, Dir: stack, Msg: "the central stack (grafana." + hub.Hostname + ")"})
 		}
 		var absent []string
 		for _, s := range stackSecrets {

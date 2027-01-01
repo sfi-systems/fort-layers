@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 // A [cluster] table with or without keys is a cluster; no table is a

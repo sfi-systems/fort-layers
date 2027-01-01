@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"forge.streetfortress.cloud/oss/fort-layers/internal/kit"
+	"github.com/sfi-systems/fort-layers/kit"
 )
 
 // `fort monitoring mint <hub>` writes the stack's one
